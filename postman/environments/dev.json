@@ -1,0 +1,7 @@
+{
+  "name": "Acme Payments — Dev",
+  "values": [
+    { "key": "baseUrl", "value": "https://api-dev.acme.com/payments/v2", "enabled": true },
+    { "key": "token", "value": "", "enabled": true, "type": "secret" }
+  ]
+}

@@ -1,0 +1,501 @@
+openapi: 3.0.3
+info:
+  title: Acme Payments API
+  version: 2.0.0
+  description: Payment processing, refunds, and transaction history.
+  contact:
+    name: Payments Engineering
+    email: payments-api@acme.com
+servers:
+  - url: https://api.acme.com/payments/v2
+    description: Production
+  - url: https://api-staging.acme.com/payments/v2
+    description: Staging
+  - url: https://api-dev.acme.com/payments/v2
+    description: Development
+security:
+  - bearerAuth: []
+tags:
+  - name: Payments
+  - name: Refunds
+  - name: Transactions
+  - name: Methods
+paths:
+  /health:
+    get:
+      tags: [Payments]
+      summary: Health check
+      operationId: healthCheck
+      security: []
+      responses:
+        '200':
+          description: Service healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  version:
+                    type: string
+                    example: 2.0.0
+
+  /payments:
+    post:
+      tags: [Payments]
+      summary: Create a payment
+      operationId: createPayment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+      responses:
+        '201':
+          description: Payment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /payments/{paymentId}:
+    get:
+      tags: [Payments]
+      summary: Get a payment
+      operationId: getPayment
+      parameters:
+        - $ref: '#/components/parameters/paymentId'
+      responses:
+        '200':
+          description: Payment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /payments/{paymentId}/capture:
+    post:
+      tags: [Payments]
+      summary: Capture an authorized payment
+      operationId: capturePayment
+      parameters:
+        - $ref: '#/components/parameters/paymentId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  type: integer
+                  description: Amount to capture in cents (defaults to full authorized amount)
+                  example: 4999
+      responses:
+        '200':
+          description: Payment captured
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /payments/{paymentId}/cancel:
+    post:
+      tags: [Payments]
+      summary: Cancel a payment
+      operationId: cancelPayment
+      parameters:
+        - $ref: '#/components/parameters/paymentId'
+      responses:
+        '200':
+          description: Payment cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /refunds:
+    post:
+      tags: [Refunds]
+      summary: Create a refund
+      operationId: createRefund
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequest'
+      responses:
+        '201':
+          description: Refund created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /refunds/{refundId}:
+    get:
+      tags: [Refunds]
+      summary: Get a refund
+      operationId: getRefund
+      parameters:
+        - name: refundId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Refund details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Refund'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /transactions:
+    get:
+      tags: [Transactions]
+      summary: List transactions
+      operationId: listTransactions
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, succeeded, failed, refunded, cancelled]
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: List of transactions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Transaction'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+  /methods:
+    get:
+      tags: [Methods]
+      summary: List saved payment methods
+      operationId: listPaymentMethods
+      responses:
+        '200':
+          description: List of payment methods
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PaymentMethod'
+    post:
+      tags: [Methods]
+      summary: Save a payment method
+      operationId: createPaymentMethod
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentMethodRequest'
+      responses:
+        '201':
+          description: Payment method saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentMethod'
+
+  /methods/{methodId}:
+    delete:
+      tags: [Methods]
+      summary: Delete a payment method
+      operationId: deletePaymentMethod
+      parameters:
+        - name: methodId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    paymentId:
+      name: paymentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  schemas:
+    PaymentRequest:
+      type: object
+      required: [amount, currency, method_id]
+      properties:
+        amount:
+          type: integer
+          description: Amount in cents
+          example: 4999
+        currency:
+          type: string
+          example: USD
+        method_id:
+          type: string
+          format: uuid
+          example: pm_01HXYZ123
+        description:
+          type: string
+          example: Order #1042
+        capture:
+          type: boolean
+          default: true
+          description: If false, payment is authorized only
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: pay_01HXYZ456
+        amount:
+          type: integer
+          example: 4999
+        currency:
+          type: string
+          example: USD
+        status:
+          type: string
+          enum: [pending, authorized, captured, failed, cancelled]
+          example: captured
+        method_id:
+          type: string
+          example: pm_01HXYZ123
+        description:
+          type: string
+          example: Order #1042
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    RefundRequest:
+      type: object
+      required: [payment_id]
+      properties:
+        payment_id:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          description: Partial refund amount in cents. Omit for full refund.
+        reason:
+          type: string
+          enum: [duplicate, fraudulent, customer_request]
+
+    Refund:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_id:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+        status:
+          type: string
+          enum: [pending, succeeded, failed]
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [payment, refund, capture, cancellation]
+        amount:
+          type: integer
+        currency:
+          type: string
+        status:
+          type: string
+        reference_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    PaymentMethod:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum: [card, bank_account, wallet]
+        last4:
+          type: string
+          example: '4242'
+        brand:
+          type: string
+          example: visa
+        exp_month:
+          type: integer
+          example: 12
+        exp_year:
+          type: integer
+          example: 2027
+        is_default:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    PaymentMethodRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          description: Tokenized card/bank data from client SDK
+        is_default:
+          type: boolean
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+        limit:
+          type: integer
+        total:
+          type: integer
+        pages:
+          type: integer
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+
+  responses:
+    BadRequest:
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Unauthorized
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Conflict:
+      description: Conflict — payment is in wrong state
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnprocessableEntity:
+      description: Unprocessable entity
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
